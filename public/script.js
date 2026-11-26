@@ -108,7 +108,7 @@ function renderReviews(reviews = []) {
   });
 }
 
-// GALLERY
+// PHOTO + VIDEO GALLERY
 function renderGallery(gallery = []) {
   const list = $("#galleryList");
   if (!list) return;
@@ -117,16 +117,35 @@ function renderGallery(gallery = []) {
 
   if (!gallery.length) {
     list.innerHTML =
-      '<p class="empty-state">Project photos will be added here from the Admin Panel.</p>';
+      '<p class="empty-state">Project photos and videos will be added here from the Admin Panel.</p>';
     return;
   }
 
-  gallery.forEach(photo => {
-    const img = document.createElement("img");
-    img.src = photo.url;
-    img.alt = "AS-FABRICATOR metal fabrication, welding, gate and grill work";
-    img.loading = "lazy";
-    list.append(img);
+  gallery.forEach(item => {
+    const isVideo =
+      item.resource_type === "video" ||
+      item.type === "video" ||
+      /\.(mp4|webm|mov)(\?|$)/i.test(item.url || "");
+
+    const media = isVideo
+      ? document.createElement("video")
+      : document.createElement("img");
+
+    media.src = item.url;
+
+    if (isVideo) {
+      media.controls = true;
+      media.preload = "metadata";
+      media.playsInline = true;
+      media.setAttribute("aria-label", "AS-FABRICATOR project video");
+    } else {
+      media.alt =
+        "AS-FABRICATOR metal fabrication, welding, gate and grill work";
+      media.loading = "lazy";
+    }
+
+    media.className = "gallery-media";
+    list.append(media);
   });
 }
 
@@ -136,7 +155,7 @@ async function loadWebsite() {
   const s = data.settings || {};
 
   document.title =
-  `${s.businessName || "AS-FABRICATOR"} | Metal Fabrication, Welding, Gate & Grill Works in Behror`;
+    `${s.businessName || "AS-FABRICATOR"} | Metal Fabrication, Welding, Gate & Grill Works in Behror`;
 
   document.querySelectorAll(".logo").forEach(el => {
     el.textContent = s.businessName || "AS-FABRICATOR";
@@ -253,8 +272,6 @@ if ($("#reviewForm")) {
       message: messageInput ? messageInput.value.trim() : ""
     };
 
-    console.log("REVIEW FORM VALUES:", values);
-
     if (
       !values.customer_name ||
       !values.rating ||
@@ -285,9 +302,7 @@ if ($("#reviewForm")) {
           result.message || "Thank you! Your review is awaiting admin approval.";
       }
 
-      showToast(
-        result.message || "Review submitted successfully."
-      );
+      showToast(result.message || "Review submitted successfully.");
 
     } catch (error) {
       console.error("Review submission error:", error);
