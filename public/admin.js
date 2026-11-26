@@ -56,6 +56,42 @@ function record(title, detail, actions = "") {
   `;
 }
 
+// GALLERY ITEM
+function renderGalleryItem(item) {
+  const isVideo =
+    item.resource_type === "video" ||
+    item.type === "video" ||
+    /\.(mp4|webm|mov)(\?|$)/i.test(item.url || "");
+
+  const media = isVideo
+    ? `
+      <video controls preload="metadata" playsinline>
+        <source src="${safe(item.url)}">
+        Your browser does not support video.
+      </video>
+    `
+    : `
+      <img
+        src="${safe(item.url)}"
+        alt="AS-FABRICATOR project"
+        loading="lazy"
+      >
+    `;
+
+  return `
+    <figure class="admin-gallery-item">
+      ${media}
+      <button
+        class="delete"
+        type="button"
+        data-gallery-id="${safe(item.id)}"
+      >
+        Delete ${isVideo ? "video" : "photo"}
+      </button>
+    </figure>
+  `;
+}
+
 // LOAD DASHBOARD
 async function loadDashboard() {
   const data = await api("/api/admin/data");
@@ -86,6 +122,7 @@ async function loadDashboard() {
       )).join("")
     : "<p>No reviews yet.</p>";
 
+  // SERVICES
   $("#serviceAdminList").innerHTML = services.length
     ? services.map(s => record(
         s.title,
@@ -97,15 +134,12 @@ async function loadDashboard() {
       )).join("")
     : "<p>No services yet.</p>";
 
+  // PHOTO + VIDEO GALLERY
   $("#galleryAdminList").innerHTML = gallery.length
-    ? gallery.map(p => `
-        <figure>
-          <img src="${safe(p.url)}" alt="Project photo">
-          <button data-photo="${encodeURIComponent(p.name)}">Delete photo</button>
-        </figure>
-      `).join("")
-    : "<p>No photos uploaded yet.</p>";
+    ? gallery.map(renderGalleryItem).join("")
+    : "<p>No photos or videos uploaded yet.</p>";
 
+  // WEBSITE SETTINGS
   const form = $("#settingsForm");
 
   Object.keys(settings).forEach(key => {
@@ -297,21 +331,43 @@ $("#serviceAdminList").addEventListener("click", async e => {
   }
 });
 
-// PHOTO UPLOAD
+// PHOTO + VIDEO UPLOAD
 $("#galleryForm").addEventListener("submit", async e => {
   e.preventDefault();
 
   const form = e.currentTarget;
   const status = $("#galleryStatus");
-
+  const button = form.querySelector('button[type="submit"]');
   const fileInput = form.querySelector('input[type="file"]');
 
   if (!fileInput || !fileInput.files.length) {
-    status.textContent = "Please select a photo.";
+    status.textContent = "Please select a photo or video.";
     return;
   }
 
-  status.textContent = "Uploading photo...";
+  const file = fileInput.files[0];
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "video/mp4",
+    "video/webm",
+    "video/quicktime"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    status.textContent = "File type not supported.";
+    return;
+  }
+
+  if (file.size > 25 * 1024 * 1024) {
+    status.textContent = "File size must be under 25 MB.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Uploading... Please wait.";
 
   try {
     await api("/api/admin/gallery", {
@@ -320,29 +376,34 @@ $("#galleryForm").addEventListener("submit", async e => {
     });
 
     form.reset();
-    status.textContent = "Photo uploaded successfully.";
+    status.textContent = "Upload successful!";
 
     await loadDashboard();
   } catch (error) {
     status.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
 });
 
-// DELETE PHOTO
+// DELETE PHOTO OR VIDEO
 $("#galleryAdminList").addEventListener("click", async e => {
-  const button = e.target.closest("[data-photo]");
+  const button = e.target.closest("[data-gallery-id]");
 
-  if (!button || !confirm("Delete this photo?")) return;
+  if (!button || !confirm("Delete this photo or video?")) return;
+
+  button.disabled = true;
 
   try {
     await api(
-      `/api/admin/gallery/${button.dataset.photo}`,
+      `/api/admin/gallery/${encodeURIComponent(button.dataset.galleryId)}`,
       { method: "DELETE" }
     );
 
     await loadDashboard();
   } catch (error) {
     alert(error.message);
+    button.disabled = false;
   }
 });
 
