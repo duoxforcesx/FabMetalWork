@@ -26,6 +26,7 @@ async function api(url, options = {}) {
     if (response.status === 401 && url !== "/api/admin/login") {
       localStorage.removeItem(TOKEN_KEY);
     }
+
     throw new Error(data.error || "Request failed.");
   }
 
@@ -134,7 +135,7 @@ async function loadDashboard() {
       )).join("")
     : "<p>No services yet.</p>";
 
-  // PHOTO + VIDEO GALLERY
+  // GALLERY
   $("#galleryAdminList").innerHTML = gallery.length
     ? gallery.map(renderGalleryItem).join("")
     : "<p>No photos or videos uploaded yet.</p>";
@@ -331,7 +332,7 @@ $("#serviceAdminList").addEventListener("click", async e => {
   }
 });
 
-// PHOTO + VIDEO UPLOAD
+// MULTIPLE PHOTO + VIDEO UPLOAD
 $("#galleryForm").addEventListener("submit", async e => {
   e.preventDefault();
 
@@ -340,12 +341,18 @@ $("#galleryForm").addEventListener("submit", async e => {
   const button = form.querySelector('button[type="submit"]');
   const fileInput = form.querySelector('input[type="file"]');
 
-  if (!fileInput || !fileInput.files.length) {
-    status.textContent = "Please select a photo or video.";
+  const files = Array.from(fileInput.files || []);
+
+  if (!files.length) {
+    status.textContent = "Please select photos or videos.";
     return;
   }
 
-  const file = fileInput.files[0];
+  // MAXIMUM 10 FILES
+  if (files.length > 10) {
+    status.textContent = "Maximum 10 files can be uploaded at once.";
+    return;
+  }
 
   const allowedTypes = [
     "image/jpeg",
@@ -356,34 +363,85 @@ $("#galleryForm").addEventListener("submit", async e => {
     "video/quicktime"
   ];
 
-  if (!allowedTypes.includes(file.type)) {
-    status.textContent = "File type not supported.";
-    return;
-  }
+  // VALIDATE ALL FILES BEFORE UPLOAD
+  for (const file of files) {
+    if (!allowedTypes.includes(file.type)) {
+      status.textContent = `${file.name}: File type not supported.`;
+      return;
+    }
 
-  if (file.size > 25 * 1024 * 1024) {
-    status.textContent = "File size must be under 25 MB.";
-    return;
+    if (file.size > 25 * 1024 * 1024) {
+      status.textContent = `${file.name}: Maximum size is 25 MB per file.`;
+      return;
+    }
   }
 
   button.disabled = true;
-  status.textContent = "Uploading... Please wait.";
+  fileInput.disabled = true;
 
+  let successful = 0;
+  const failed = [];
+
+  // UPLOAD FILES ONE BY ONE
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+
+    status.textContent =
+      `Uploading ${i + 1} of ${files.length}: ${file.name}`;
+
+    try {
+      const uploadData = new FormData();
+
+      // Worker expects one file with field name "photo"
+      uploadData.append("photo", file, file.name);
+
+      await api("/api/admin/gallery", {
+        method: "POST",
+        body: uploadData
+      });
+
+      successful++;
+
+    } catch (error) {
+      failed.push({
+        name: file.name,
+        error: error.message
+      });
+    }
+  }
+
+  // REFRESH GALLERY
   try {
-    await api("/api/admin/gallery", {
-      method: "POST",
-      body: new FormData(form)
-    });
-
-    form.reset();
-    status.textContent = "Upload successful!";
-
     await loadDashboard();
   } catch (error) {
-    status.textContent = error.message;
-  } finally {
+    status.textContent =
+      "Uploads finished, but Gallery refresh failed: " + error.message;
+
     button.disabled = false;
+    fileInput.disabled = false;
+    return;
   }
+
+  if (successful === files.length) {
+    status.textContent =
+      `Success! All ${successful} files uploaded successfully.`;
+
+    form.reset();
+
+  } else {
+    const failedNames = failed
+      .map(item => `${item.name}: ${item.error}`)
+      .join(" | ");
+
+    status.textContent =
+      `${successful} uploaded, ${failed.length} failed. ${failedNames}`;
+
+    // Clear selection after partial upload too
+    form.reset();
+  }
+
+  button.disabled = false;
+  fileInput.disabled = false;
 });
 
 // DELETE PHOTO OR VIDEO
