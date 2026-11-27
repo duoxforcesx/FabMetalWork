@@ -74,3 +74,46 @@ footer small{color:#777}
 .toast.show{display:block}
 @media(max-width:900px){.site-header{padding:15px 5%}nav{gap:13px}.section{padding:70px 6%}.about-section,.contact-section{gap:35px}}
 @media(max-width:700px){.site-header{flex-wrap:wrap}.menu-toggle{display:block}nav{display:none;width:100%;flex-direction:column;align-items:flex-start;padding:12px 0}nav.open{display:flex}.hero{min-height:520px;padding:70px 6%}.hero-mark{right:4%}.about-section,.contact-section{grid-template-columns:1fr}.service-grid,.review-grid,.gallery-grid{grid-template-columns:1fr}.stats-grid{max-width:500px}.form-row{grid-template-columns:1fr}.section-heading h2{font-size:40px}}
+/* MOBILE FULL WIDTH FIX */
+html,
+body {
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+.site-header,
+main,
+.hero,
+.section,
+footer {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.gallery-grid img,
+.gallery-grid video,
+.gallery-media {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 700px) {
+  .site-header {
+    width: 100%;
+  }
+
+  .hero,
+  .section {
+    padding-left: 6%;
+    padding-right: 6%;
+  }
+}
